@@ -1,4 +1,4 @@
-# RealBattery Power Ledger (ContractVersion 4)
+# RealBattery Power Ledger (ContractVersion 5)
 
 For third-party mods that manage their **own** background/offline energy accounting (e.g. a
 rover autopilot that keeps driving while the vessel is unloaded, or any mod that simulates
@@ -51,6 +51,11 @@ vessel was *not* loaded, or independently of KSP's live resource flow.
 | `GetNominalChargeableEcPerSec(Vessel vessel)` | Nameplate charge-acceptance capacity (EC/s) across all non-primary parts | v4 |
 | `GetEcLevelHighThreshold(Vessel vessel)` | Vessel-wide charge gate, fraction 0..1 of stock EC_maxAmount (default 1.0) | v4 |
 | `GetEcLevelLowThreshold(Vessel vessel)` | Vessel-wide discharge gate, fraction 0..1 of stock EC_maxAmount (default 0.0) | v4 |
+| `GetAvailableEcUnloaded(Vessel vessel)` | Stored energy (EC) usable on an **unloaded** vessel | v5 |
+| `GetEffectiveMaxEcUnloaded(Vessel vessel)` | Usable-now capacity (EC) of an **unloaded** vessel | v5 |
+| `ReportConsumedEcUnloaded(Vessel vessel, double ecConsumed, double deltaTimeSeconds)` | EC actually covered on an **unloaded** vessel | v5 |
+| `GetAvailableEcForParts(List<Part> parts)` | Stored energy (EC) of a part list, e.g. the editor ship | v5 |
+| `GetDischargeableEcPerSecForParts(List<Part> parts)` | Discharge limit (EC/s) of a part list, nameplate | v5 |
 
 All of the above **except the four v4 additions** only consider **eligible** RealBattery parts: not `BatteryDisabled`, not
 `FixedOutput` (one-shot thermal batteries don't participate in this contract — they aren't a
@@ -58,11 +63,46 @@ rechargeable background budget), with a `StoredCharge` resource present. Non-rec
 ("primary") chemistries and `InfiniteCycles` (SMES-style) batteries *do* participate, with no
 special distinction exposed.
 
-All read/report methods require a **loaded** vessel (`vessel.parts` populated). `ReportConsumedEc`
+All v1–v4 read/report methods require a **loaded** vessel (`vessel.parts` populated). `ReportConsumedEc`
 on a vessel that isn't loaded returns `0.0` and logs one warning per vessel (not spammed) — it
-does not throw. There is currently no support for reporting against an unloaded/`ProtoVessel`-backed
-vessel; report at the point your own mod reconciles state against a *loaded* vessel (see the
-BonVoyage example below for where that point naturally is).
+does not throw. For a vessel that isn't loaded, use the v5 `…Unloaded` methods below.
+
+### `v5` additions — unloaded vessels
+
+`GetAvailableEcUnloaded`, `GetEffectiveMaxEcUnloaded` and `ReportConsumedEcUnloaded` are the
+counterparts of `GetAvailableEc`, `GetEffectiveMaxEc` and `ReportConsumedEc` for a vessel that is
+on rails and not loaded (only its `ProtoVessel` exists). They are meant for mods that consume
+energy on unloaded vessels themselves, every background tick (life support is the first
+consumer). On a loaded vessel they simply call the loaded method, so a caller can use them
+unconditionally.
+
+- **Same eligibility and derating** as the loaded methods, read from the saved part state
+  (`BatteryDisabled`, chemistry, `BatteryLife`, `ThermalCapFactor`).
+- **Available energy is conservative:** the saved `StoredCharge`, minus what RealBattery's own
+  background estimate expects the vessel's other loads to draw since its last snapshot (net drain
+  only, solar ignored), never below zero. That energy is applied by RealBattery when the vessel
+  loads again, so it is not offered twice.
+- **The drain is immediate and persistent:** `ReportConsumedEcUnloaded` lowers the saved
+  `StoredCharge` right away (pro-quota of effective capacity, capped at the available energy), so
+  it survives a save/load and shows in any later read. The matching **wear** is credited when the
+  vessel next loads, with the same rule and engineer bonus as `ReportConsumedEc`.
+- **Kerbalism mode:** all three return `0.0`, because Kerbalism owns the background simulation.
+- No per-call logging (verbose only): safe to call every physics tick.
+
+### `v5` additions — part lists (editor)
+
+In the VAB/SPH there is no `Vessel`, only `EditorLogic.fetch.ship.parts`.
+`GetAvailableEcForParts` and `GetDischargeableEcPerSecForParts` take that list (any `List<Part>`
+works) and apply the same eligibility filter as the vessel methods.
+
+- `GetAvailableEcForParts`: the `StoredCharge` currently set on those parts, in EC. Like
+  `GetAvailableEc`, it does **not** include the stock `ElectricCharge` buffer (RealBattery parts
+  keep a small one, other parts may hold more); add it yourself if you want the vessel total.
+- `GetDischargeableEcPerSecForParts`: nameplate `StoredCharge.maxAmount × Crate`, times the 0.95
+  factor the live simulation applies with no Engineer aboard. No wear. In flight this is what
+  `GetDischargeableEcPerSec` returns for new batteries and no Engineer; wear lowers it and an
+  Engineer raises it (up to ×1.25 at level 5).
+- A null or empty list, or one with no RealBattery parts, returns `0.0`. Never throws, no logging.
 
 ### The `v2` net-EC and depletion methods, in more detail
 
@@ -164,7 +204,7 @@ transfer logic already has, not a new one introduced by this contract.
 
 ## Versioning
 
-`RealBatteryPowerLedger.ContractVersion` (currently `4`) increments only for additive,
+`RealBatteryPowerLedger.ContractVersion` (currently `5`) increments only for additive,
 non-breaking changes — existing method signatures are frozen once shipped. Check
 `RealBatteryPowerLedgerWrapper.ContractVersion` after `Init()` if your mod depends on a
 feature added in a later version.

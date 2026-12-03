@@ -55,10 +55,21 @@ namespace RealBattery
     //  vessel-wide HighEClevel/LowEClevel gate fractions (0..1) RealBatteryLoadMaster's own
     //  charge/discharge branch selection already computes, instead of a caller re-deriving a
     //  second, possibly-drifting copy of that aggregation.
+    //
+    //  ContractVersion 5 (2026-12, TAC Life Support): unloaded-vessel counterparts
+    //  GetAvailableEcUnloaded / GetEffectiveMaxEcUnloaded / ReportConsumedEcUnloaded, working on
+    //  the ProtoVessel's saved StoredCharge. The v1-v4 methods keep their loaded-only semantics;
+    //  the new ones fall through to them when the vessel happens to be loaded. Drain is written
+    //  straight into the proto resources (so it persists and composes with ApplySnapshot, whose
+    //  estimate never includes the caller's load); the matching wear is held per vessel in
+    //  RealBatteryVesselModule and credited to the live modules when the vessel next loads.
+    //  Also in v5, for editor estimates (TimeForScience): GetAvailableEcForParts /
+    //  GetDischargeableEcPerSecForParts read a plain part list (EditorLogic.fetch.ship.parts),
+    //  with the same eligibility filter and nameplate values (no wear, no engineer).
     // ============================================================================
     public static class RealBatteryPowerLedger
     {
-        public const int ContractVersion = 4;
+        public const int ContractVersion = 5;
 
         // Warn once per vessel (session-lifetime), not on every call — same pattern as
         // AlarmManager's _knownNoRbVessels negative cache.
@@ -266,7 +277,7 @@ namespace RealBattery
         /// GetDischargeableEcPerSec (logged, never blocking), not for any computation.
         ///
         /// Loaded vessels only (vessel.parts populated) — returns 0.0 and logs a one-time
-        /// warning per vessel otherwise. Not supported: ProtoVessel/unloaded-vessel reporting.
+        /// warning per vessel otherwise. For an unloaded vessel use ReportConsumedEcUnloaded (v5).
         /// </summary>
         public static double ReportConsumedEc(Vessel vessel, double ecConsumed, double deltaTimeSeconds)
         {
@@ -292,9 +303,220 @@ namespace RealBattery
                     RBLog.Warn($"[ReportConsumedEc] '{vessel.vesselName}': reported {ecConsumed:F1} EC over {deltaTimeSeconds:F0}s exceeds 1.5x the dischargeable rate ({maxPlausible:F1} EC) — plausibility check only, not blocked.");
             }
 
-            RBLog.Info($"[ReportConsumedEc] '{vessel.vesselName}': reported={ecConsumed:F1} EC over {deltaTimeSeconds:F0}s, covered={ecCovered:F1} EC ({scCovered:F4} SC) across {participantCount} batteries");
+            if (RBLog.VerboseEnabled)
+                RBLog.Verbose($"[ReportConsumedEc] '{vessel.vesselName}': reported={ecConsumed:F1} EC over {deltaTimeSeconds:F0}s, covered={ecCovered:F1} EC ({scCovered:F4} SC) across {participantCount} batteries");
 
             return ecCovered;
+        }
+
+
+        // ---------------------------------------------------------------- ContractVersion 5
+
+        /// <summary>
+        /// Stored energy (EC-equivalent) usable by a caller on an unloaded vessel: the saved
+        /// StoredCharge of its eligible RealBattery parts, minus what RB's own background estimate
+        /// expects the vessel's other loads to have drawn since the last snapshot (net drain only,
+        /// solar ignored), never below zero. Falls through to GetAvailableEc on a loaded vessel.
+        /// Zero in Kerbalism mode (Kerbalism owns the background simulation). No logging.
+        /// </summary>
+        public static double GetAvailableEcUnloaded(Vessel vessel)
+        {
+            if (vessel == null) return 0.0;
+            if (vessel.loaded) return GetAvailableEc(vessel);
+            if (KerbalismBridge.Active) return 0.0;
+            return AvailableScUnloaded(vessel, CollectProtoBatteries(vessel)) * RealBattery.EC2SCratio;
+        }
+
+        /// <summary>
+        /// Effective capacity (EC-equivalent) of an unloaded vessel's eligible RealBattery parts:
+        /// saved sc.maxAmount derated by BatteryLife (if wear is enabled) and ThermalCapFactor,
+        /// same rule as GetEffectiveMaxEc. Falls through to GetEffectiveMaxEc on a loaded vessel.
+        /// Zero in Kerbalism mode. No logging.
+        /// </summary>
+        public static double GetEffectiveMaxEcUnloaded(Vessel vessel)
+        {
+            if (vessel == null) return 0.0;
+            if (vessel.loaded) return GetEffectiveMaxEc(vessel);
+            if (KerbalismBridge.Active) return 0.0;
+
+            double cap = 0.0;
+            foreach (ProtoBattery b in CollectProtoBatteries(vessel)) cap += b.effectiveCap;
+            return cap * RealBattery.EC2SCratio;
+        }
+
+        /// <summary>
+        /// Unloaded-vessel counterpart of ReportConsumedEc: drains the saved StoredCharge pro-quota
+        /// of effective capacity, capped at GetAvailableEcUnloaded, and returns the EC actually
+        /// covered. The wear for that energy is credited when the vessel next loads. Falls through
+        /// to ReportConsumedEc on a loaded vessel. Returns 0 in Kerbalism mode.
+        /// deltaTimeSeconds is informational only.
+        /// </summary>
+        public static double ReportConsumedEcUnloaded(Vessel vessel, double ecConsumed, double deltaTimeSeconds)
+        {
+            if (vessel == null || ecConsumed <= 0.0) return 0.0;
+            if (vessel.loaded) return ReportConsumedEc(vessel, ecConsumed, deltaTimeSeconds);
+            if (KerbalismBridge.Active) return 0.0;
+
+            List<ProtoBattery> batteries = CollectProtoBatteries(vessel);
+            double totalCap = 0.0;
+            foreach (ProtoBattery b in batteries) totalCap += b.effectiveCap;
+            if (totalCap <= 1e-9) return 0.0;
+
+            double scRequested = Math.Min(ecConsumed / RealBattery.EC2SCratio, AvailableScUnloaded(vessel, batteries));
+            if (scRequested <= 1e-9) return 0.0;
+
+            double totalDrained = 0.0;
+            double wearKWh = 0.0;
+            foreach (ProtoBattery b in batteries)
+            {
+                double requested = scRequested * (b.effectiveCap / totalCap);
+                double before = b.sc.amount;
+                double after = Math.Max(0.0, before - requested);
+                double drained = before - after;
+                if (drained <= 1e-12) continue;
+
+                b.sc.amount = after;
+                RealBattery.PSet(b.module, "SC_SOC", b.sc.maxAmount > 0.0 ? after / b.sc.maxAmount : 0.0);
+                totalDrained += drained;
+                if (!b.infiniteCycles) wearKWh += drained;
+            }
+
+            if (wearKWh > 0.0)
+                vessel.FindVesselModuleImplementing<RealBatteryVesselModule>()?.AddPendingLedgerWear(wearKWh);
+
+            double ecCovered = totalDrained * RealBattery.EC2SCratio;
+            if (RBLog.VerboseEnabled)
+                RBLog.Verbose($"[ReportConsumedEcUnloaded] '{vessel.vesselName}': reported={ecConsumed:F1} EC over {deltaTimeSeconds:F0}s, covered={ecCovered:F1} EC ({totalDrained:F4} SC) across {batteries.Count} batteries");
+            return ecCovered;
+        }
+
+        /// <summary>
+        /// Stored energy (EC-equivalent) of the eligible RealBattery parts in a plain part list,
+        /// for an estimate where no Vessel exists (the editor's EditorLogic.fetch.ship.parts).
+        /// Same filter as GetAvailableEc: StoredCharge only, the stock ElectricCharge buffer is
+        /// not included. Zero for a null/empty list or one without RealBattery parts. No logging.
+        /// </summary>
+        public static double GetAvailableEcForParts(List<Part> parts)
+        {
+            double sc = 0.0;
+            foreach (RealBattery rb in EnumerateEligibleBatteries(parts))
+                sc += rb.part.Resources.Get("StoredCharge").amount;
+            return sc * RealBattery.EC2SCratio;
+        }
+
+        /// <summary>
+        /// Discharge limit (EC/s) of the eligible RealBattery parts in a plain part list: the
+        /// nameplate rate sc.maxAmount * Crate with the no-engineer factor the live simulation
+        /// applies (0.95), no wear. It equals GetDischargeableEcPerSec in flight for new batteries
+        /// and no Engineer aboard. Zero for a null/empty list or one without RealBattery parts.
+        /// No logging.
+        /// </summary>
+        public static double GetDischargeableEcPerSecForParts(List<Part> parts)
+        {
+            double rate = 0.0;
+            foreach (RealBattery rb in EnumerateEligibleBatteries(parts))
+                rate += rb.part.Resources.Get("StoredCharge").maxAmount * rb.Crate;
+            return rate * NoEngineerBonus;
+        }
+
+        // EngineerBonus() with no Engineer aboard (0.95 + 0.06 * 0).
+        private const double NoEngineerBonus = 0.95;
+
+        // Credits the wear held by RealBatteryVesselModule for energy drained while the vessel
+        // was unloaded, pro-quota of effective capacity over the eligible live batteries (same
+        // rule and engineer bonus as DrainSc). Idempotent: the pending amount is cleared.
+        internal static void SettlePendingWear(Vessel vessel)
+        {
+            if (vessel == null || !vessel.loaded) return;
+            var vm = vessel.FindVesselModuleImplementing<RealBatteryVesselModule>();
+            if (vm == null) return;
+
+            double pending = vm.TakePendingLedgerWear();
+            if (pending <= 1e-9 || !RealBatterySettings.EnableBatteryWear) return;
+
+            var targets = new List<RealBattery>();
+            double totalCap = 0.0;
+            foreach (RealBattery rb in EnumerateEligibleBatteries(vessel))
+            {
+                if (rb.InfiniteCycles) continue;
+                PartResource sc = rb.part.Resources.Get("StoredCharge");
+                double cap = sc != null ? sc.maxAmount * EffectiveLife(rb) : 0.0;
+                if (cap <= 1e-9) continue;
+                targets.Add(rb);
+                totalCap += cap;
+            }
+            if (totalCap <= 1e-9) return;
+
+            double engBonus = 0.95 + 0.06 * ModuleEnergyEstimator.GetMaxSpecialistLevel(vessel, "Engineer");
+            foreach (RealBattery rb in targets)
+            {
+                double cap = rb.part.Resources.Get("StoredCharge").maxAmount * EffectiveLife(rb);
+                rb.WearCounter += pending * (cap / totalCap) / engBonus;
+                rb.UpdateBatteryLife();
+            }
+
+            if (RBLog.VerboseEnabled)
+                RBLog.Verbose($"[SettlePendingWear] '{vessel.vesselName}': credited {pending:F4} kWh of unloaded-vessel drain across {targets.Count} batteries");
+        }
+
+        private struct ProtoBattery
+        {
+            public ProtoPartResourceSnapshot sc;
+            public ProtoPartModuleSnapshot module;
+            public double effectiveCap;
+            public bool infiniteCycles;
+        }
+
+        // Saved counterpart of EnumerateEligibleBatteries: enabled, not FixedOutput, with
+        // StoredCharge. Chemistry flags resolved like the Kerbalism background path does.
+        private static List<ProtoBattery> CollectProtoBatteries(Vessel vessel)
+        {
+            var list = new List<ProtoBattery>();
+            if (vessel?.protoVessel == null) return list;
+            bool wearOn = RealBatterySettings.EnableBatteryWear;
+
+            foreach (ProtoPartSnapshot p in vessel.protoVessel.protoPartSnapshots)
+            {
+                ProtoPartResourceSnapshot sc = RealBattery.FindProtoResource(p, "StoredCharge");
+                if (sc == null || sc.maxAmount <= 0.0) continue;
+
+                foreach (ProtoPartModuleSnapshot m in p.modules)
+                {
+                    if (m.moduleName != nameof(RealBattery)) continue;
+                    if (RealBattery.PGetBool(m, "BatteryDisabled", false)) break;
+
+                    RealBattery prefab = p.partInfo?.partPrefab != null ? p.partInfo.partPrefab.Modules.GetModule<RealBattery>() : null;
+                    RealBattery.KbgChemistry chem = RealBattery.ResolveBackgroundChemistry(p, m, prefab);
+                    if (chem.fixedOutput) break;
+
+                    double life = wearOn ? RealBattery.PGet(m, "BatteryLife", 1.0) : 1.0;
+                    double thermal = RealBattery.PGet(m, "ThermalCapFactor", 1.0);
+                    list.Add(new ProtoBattery
+                    {
+                        sc = sc,
+                        module = m,
+                        effectiveCap = sc.maxAmount * Math.Max(0.0, Math.Min(life, thermal)),
+                        infiniteCycles = chem.infiniteCycles
+                    });
+                    break;
+                }
+            }
+            return list;
+        }
+
+        // Saved StoredCharge of the given batteries minus the net drain RB's own background
+        // estimate expects since its snapshot (ApplySnapshot will take that on load).
+        private static double AvailableScUnloaded(Vessel vessel, List<ProtoBattery> batteries)
+        {
+            double stored = 0.0;
+            foreach (ProtoBattery b in batteries) stored += b.sc.amount;
+
+            if (BackgroundSimulator.Enabled && BackgroundSimulator.TryGetEnergySnapshot(vessel.id, out var snap) && snap.netEC_True < 0.0)
+            {
+                double elapsed = Math.Max(0.0, Planetarium.GetUniversalTime() - snap.timestamp);
+                stored -= -snap.netEC_True * elapsed / RealBattery.EC2SCratio;
+            }
+            return Math.Max(0.0, stored);
         }
 
         // ------------------------------------------------------------------------------
@@ -313,9 +535,15 @@ namespace RealBattery
 
         internal static IEnumerable<RealBattery> EnumerateEligibleBatteries(Vessel vessel)
         {
-            if (vessel?.parts == null) yield break;
-            foreach (Part part in vessel.parts)
+            return EnumerateEligibleBatteries(vessel?.parts);
+        }
+
+        internal static IEnumerable<RealBattery> EnumerateEligibleBatteries(List<Part> parts)
+        {
+            if (parts == null) yield break;
+            foreach (Part part in parts)
             {
+                if (part == null) continue;
                 if (!part.Modules.Contains("RealBattery")) continue;
                 RealBattery rb = part.Modules.GetModule<RealBattery>();
                 if (rb == null || !IsEligible(rb, part)) continue;

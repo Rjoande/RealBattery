@@ -95,7 +95,7 @@ namespace RealBattery
 
         // Chemistry parameters needed in background, resolved from the DB (by persisted or
         // prefab ChemistryID, or the B9PS subtype name) with the prefab's inline values as fallback.
-        private struct KbgChemistry
+        internal struct KbgChemistry
         {
             public float crate, highLevel, lowLevel;
             public double cycleDurability, selfDischargeRate;
@@ -339,7 +339,7 @@ namespace RealBattery
             return ctx;
         }
 
-        private static KbgChemistry ResolveBackgroundChemistry(ProtoPartSnapshot p, ProtoPartModuleSnapshot m, RealBattery prefab)
+        internal static KbgChemistry ResolveBackgroundChemistry(ProtoPartSnapshot p, ProtoPartModuleSnapshot m, RealBattery prefab)
         {
             string id = m.moduleValues.GetValue("ChemistryID");
             if (string.IsNullOrEmpty(id) && prefab != null) id = prefab.ChemistryID;
@@ -384,26 +384,26 @@ namespace RealBattery
             return c;
         }
 
-        private static ProtoPartResourceSnapshot FindProtoResource(ProtoPartSnapshot p, string name)
+        internal static ProtoPartResourceSnapshot FindProtoResource(ProtoPartSnapshot p, string name)
         {
             for (int i = 0; i < p.resources.Count; i++)
                 if (p.resources[i].resourceName == name) return p.resources[i];
             return null;
         }
 
-        private static double PGet(ProtoPartModuleSnapshot m, string key, double def)
+        internal static double PGet(ProtoPartModuleSnapshot m, string key, double def)
         {
             string s = m.moduleValues.GetValue(key);
             return !string.IsNullOrEmpty(s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : def;
         }
 
-        private static bool PGetBool(ProtoPartModuleSnapshot m, string key, bool def)
+        internal static bool PGetBool(ProtoPartModuleSnapshot m, string key, bool def)
         {
             string s = m.moduleValues.GetValue(key);
             return !string.IsNullOrEmpty(s) && bool.TryParse(s, out bool v) ? v : def;
         }
 
-        private static void PSet(ProtoPartModuleSnapshot m, string key, double value)
+        internal static void PSet(ProtoPartModuleSnapshot m, string key, double value)
         {
             m.moduleValues.SetValue(key, value.ToString("R", CultureInfo.InvariantCulture), true);
         }

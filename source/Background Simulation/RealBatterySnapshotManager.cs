@@ -118,6 +118,7 @@ namespace RealBattery
                         BackgroundSimulator.ApplySnapshot(vessel);
                         BackgroundSimulator.UpdateEnergySnapshot(vessel);  // optional but recommended
                     }
+                    RealBatteryPowerLedger.SettlePendingWear(vessel);
                 }
             }
         }

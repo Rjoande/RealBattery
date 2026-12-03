@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### For modders
+- **Power ledger, ContractVersion 5:** three new methods, `GetAvailableEcUnloaded`, `GetEffectiveMaxEcUnloaded` and `ReportConsumedEcUnloaded`, let a mod read and use RealBattery's stored energy on vessels that are not loaded (life support consuming power in the background, for example). The drain is written to the saved battery state right away; the matching wear is applied when the vessel is loaded again. See `RealBatteryPowerLedger.md`.
+- **Power ledger, editor estimates:** `GetAvailableEcForParts` and `GetDischargeableEcPerSecForParts` read stored energy and discharge limit from a plain part list, so a mod can estimate a ship's batteries in the VAB/SPH, where there is no vessel yet.
+- `ReportConsumedEc` no longer writes an informational log line on every call (verbose logging only).
+
 ## v3.4.6
 
 ### Minor Improvements

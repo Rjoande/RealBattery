@@ -18,7 +18,7 @@
 
     Contract reference: RealBatteryPowerLedger.cs (source/Core/RealBatteryPowerLedger.cs) and
     RealBatteryPowerLedger.md (this folder) in the RealBattery repo. ContractVersion this
-    wrapper targets: 4. All methods speak plain ElectricCharge (EC) units — RealBattery's
+    wrapper targets: 5. All methods speak plain ElectricCharge (EC) units — RealBattery's
     internal StoredCharge resource and its EC<->SC ratio are not your concern.
 
     The five ContractVersion-2 read methods (GetMaxEc, GetEffectiveMaxEc, GetNetEcPerSecGross,
@@ -35,12 +35,20 @@
     periodically-recaptured background estimate. GetNetEcPerSecGross/True remain the only source
     for a vessel that isn't currently loaded.
 
+    ContractVersion 5 adds GetAvailableEcUnloaded, GetEffectiveMaxEcUnloaded and
+    ReportConsumedEcUnloaded for vessels that are NOT loaded (they work on the saved
+    StoredCharge, and fall through to the loaded methods when the vessel is loaded). Unbound on
+    an older RealBattery: they return 0.0, i.e. "nothing available, nothing covered".
+    Also in v5, for the editor (no Vessel there): GetAvailableEcForParts and
+    GetDischargeableEcPerSecForParts take a part list such as EditorLogic.fetch.ship.parts.
+
     IMPORTANT — this is a REPORTING contract, not a command one: ReportConsumedEc tells
     RealBattery "I consumed this much energy", it does not ask RealBattery to hand energy over.
     Only call it for energy your own mod has already accounted for as spent. RealBattery is the
     sole authority on how that translates into StoredCharge drain, wear and BatteryLife.
 */
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 
 namespace RealBattery
@@ -72,6 +80,13 @@ namespace RealBattery
         private static Func<Vessel, double> _getNominalChargeableEcPerSec;
         private static Func<Vessel, double> _getEcLevelHighThreshold;
         private static Func<Vessel, double> _getEcLevelLowThreshold;
+
+        // ContractVersion 5 (optional — null on an older RealBattery install)
+        private static Func<Vessel, double> _getAvailableEcUnloaded;
+        private static Func<Vessel, double> _getEffectiveMaxEcUnloaded;
+        private static Func<Vessel, double, double, double> _reportConsumedEcUnloaded;
+        private static Func<List<Part>, double> _getAvailableEcForParts;
+        private static Func<List<Part>, double> _getDischargeableEcPerSecForParts;
 
         /// <summary>
         /// Resolves RealBatteryPowerLedger via reflection. Call once (e.g. from a
@@ -117,6 +132,13 @@ namespace RealBattery
                 _getEcLevelHighThreshold = Bind<Func<Vessel, double>>(ledgerType, "GetEcLevelHighThreshold");
                 _getEcLevelLowThreshold = Bind<Func<Vessel, double>>(ledgerType, "GetEcLevelLowThreshold");
 
+                // Optional: only present on ContractVersion >= 5.
+                _getAvailableEcUnloaded = Bind<Func<Vessel, double>>(ledgerType, "GetAvailableEcUnloaded");
+                _getEffectiveMaxEcUnloaded = Bind<Func<Vessel, double>>(ledgerType, "GetEffectiveMaxEcUnloaded");
+                _reportConsumedEcUnloaded = Bind<Func<Vessel, double, double, double>>(ledgerType, "ReportConsumedEcUnloaded");
+                _getAvailableEcForParts = Bind<Func<List<Part>, double>>(ledgerType, "GetAvailableEcForParts");
+                _getDischargeableEcPerSecForParts = Bind<Func<List<Part>, double>>(ledgerType, "GetDischargeableEcPerSecForParts");
+
                 Installed = _getDischargeableEcPerSec != null && _getAvailableEc != null && _reportConsumedEc != null;
             }
             catch
@@ -153,6 +175,15 @@ namespace RealBattery
         public static double GetNominalChargeableEcPerSec(Vessel vessel) => _getNominalChargeableEcPerSec != null ? _getNominalChargeableEcPerSec(vessel) : 0.0;
         public static double GetEcLevelHighThreshold(Vessel vessel) => _getEcLevelHighThreshold != null ? _getEcLevelHighThreshold(vessel) : 0.0;
         public static double GetEcLevelLowThreshold(Vessel vessel) => _getEcLevelLowThreshold != null ? _getEcLevelLowThreshold(vessel) : 0.0;
+
+        // ContractVersion 5: unloaded vessels (saved StoredCharge).
+        public static double GetAvailableEcUnloaded(Vessel vessel) => _getAvailableEcUnloaded != null ? _getAvailableEcUnloaded(vessel) : 0.0;
+        public static double GetEffectiveMaxEcUnloaded(Vessel vessel) => _getEffectiveMaxEcUnloaded != null ? _getEffectiveMaxEcUnloaded(vessel) : 0.0;
+        public static double ReportConsumedEcUnloaded(Vessel vessel, double ecConsumed, double deltaTimeSeconds) => _reportConsumedEcUnloaded != null ? _reportConsumedEcUnloaded(vessel, ecConsumed, deltaTimeSeconds) : 0.0;
+
+        // ContractVersion 5: plain part list (editor).
+        public static double GetAvailableEcForParts(List<Part> parts) => _getAvailableEcForParts != null ? _getAvailableEcForParts(parts) : 0.0;
+        public static double GetDischargeableEcPerSecForParts(List<Part> parts) => _getDischargeableEcPerSecForParts != null ? _getDischargeableEcPerSecForParts(parts) : 0.0;
 
         private static TDelegate Bind<TDelegate>(Type type, string methodName) where TDelegate : class
         {

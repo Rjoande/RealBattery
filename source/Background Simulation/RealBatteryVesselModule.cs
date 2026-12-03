@@ -8,10 +8,29 @@ namespace RealBattery
         private bool snapshotLoaded = false;
         private VesselEnergySnapshot snapshotNode;
 
+        // StoredCharge (kWh) drained through RealBatteryPowerLedger.ReportConsumedEcUnloaded whose
+        // wear has not been credited yet; settled by SettlePendingWear once the vessel is loaded.
+        private const string PendingWearKey = "RB_pendingLedgerWear";
+        private double pendingLedgerWearKWh = 0.0;
+
+        internal void AddPendingLedgerWear(double kWh)
+        {
+            if (kWh > 0.0) pendingLedgerWearKWh += kWh;
+        }
+
+        internal double TakePendingLedgerWear()
+        {
+            double v = pendingLedgerWearKWh;
+            pendingLedgerWearKWh = 0.0;
+            return v;
+        }
+
         // Called when loading vessel snapshot
         protected override void OnLoad(ConfigNode node)
         {
             base.OnLoad(node);
+
+            node.TryGetValue(PendingWearKey, ref pendingLedgerWearKWh);
 
             // With Kerbalism the background estimate is not used (RealBattery.BackgroundUpdate runs
             // instead): a stale REALBATTERY_ENERGY node from an older save must not be carried on.
@@ -100,6 +119,8 @@ namespace RealBattery
         {
             base.OnGoOffRails();
 
+            RealBatteryPowerLedger.SettlePendingWear(vessel);
+
             if (hasInitialized) return;
             hasInitialized = true;
             BackgroundSimulator.CaptureSnapshot(vessel);
@@ -108,6 +129,9 @@ namespace RealBattery
         protected override void OnSave(ConfigNode node)
         {
             base.OnSave(node);
+
+            if (pendingLedgerWearKWh > 0.0)
+                node.AddValue(PendingWearKey, pendingLedgerWearKWh);
 
             if (KerbalismBridge.Active) return;
 
