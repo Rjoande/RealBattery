@@ -128,6 +128,41 @@ Pull requests, translations, and feedback are welcome!
 Please fork the repository and submit a PR against the `master` branch.  
 To report bugs or suggest features, open an issue or post in the [KSP Forum Thread](https://forum.kerbalspaceprogram.com/topic/227955-112x-realbattery-recharged-v3-realistic-battery-simulation/).
 
+## Sending logs and screenshots
+
+If a bug is hard to describe, files help more than words. Zip them and upload
+the archive here — no account needed:
+
+**https://www.dropbox.com/request/3yix5g4b6kxagxwebn10**
+
+Name the zip `RealBattery_<issue number or forum nick>.zip` (for example
+`RealBattery_issue12.zip` or `RealBattery_forum-Jebediah.zip`) and mention it in your issue or forum post.
+
+Useful files, in order of importance:
+
+- `KSP.log`, in the KSP folder;
+- `Player.log`:
+  - Windows: `%USERPROFILE%\AppData\LocalLow\Squad\Kerbal Space Program\Player.log`
+  - Linux: `~/.config/unity3d/Squad/Kerbal Space Program/Player.log`
+  - macOS: `~/Library/Logs/Unity/Player.log`
+- `GameData/ModuleManager.ConfigCache`, when the problem involves parts, chemistries or patches;
+- the save (`saves/<name>/persistent.sfs`): it holds RealBattery's difficulty settings and the
+  state of vessels in the background, so include it for anything that happens in flight or
+  while time passes; the `.craft` file is enough for editor-only problems;
+- any `.cfg` you added to tweak RealBattery (for example a `REALBATTERY_TUNING` node or edited
+  chemistries);
+- screenshots (F1, saved in `Screenshots/`), ideally with the battery's part menu open.
+
+Please reproduce the problem in a fresh game session first, then quit KSP
+before zipping, so the logs are complete. If asked, turn on **Enable runtime logs**
+(difficulty settings, RealBattery → Logs & Debug) before reproducing: it makes the log much
+more detailed.
+
+**Privacy.** Logs contain the paths of your KSP install, which on Windows
+usually include your user name. Edit them out if you prefer; it does not
+affect the diagnosis. Dropbox asks for a name and an email before uploading:
+a nickname is fine. Files are deleted once the issue is closed.
+
 ## Translations
 
 Localization is supported. If you'd like to help translate RealBattery into your language, check out the `/Localization` folder and submit a pull request.
