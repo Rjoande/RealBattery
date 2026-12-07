@@ -268,3 +268,6 @@ netkan.exe
 
 # Local maintainer scripts (e.g. radar chart generator) — not shipped with the mod.
 /tools/
+
+# release zip config for 000_MASTER/tools/make_release.py (local)
+release.json
