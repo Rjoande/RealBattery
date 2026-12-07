@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace RealBattery
 {
     // ============================================================================
-    //  RealBatteryPowerLedger  [ContractVersion 3, added campaign B / 2026-08]
+    //  RealBatteryPowerLedger  [current version: ContractVersion below]
     //  Public, version-stable reporting contract for third-party mods that manage their own
     //  background/offline energy accounting (e.g. a rover autopilot that keeps driving while
     //  the vessel is unloaded) and need to reconcile it against RealBattery once the vessel is
@@ -63,7 +63,8 @@ namespace RealBattery
     //  straight into the proto resources (so it persists and composes with ApplySnapshot, whose
     //  estimate never includes the caller's load); the matching wear is held per vessel in
     //  RealBatteryVesselModule and credited to the live modules when the vessel next loads.
-    //  Also in v5, for editor estimates (TimeForScience): GetAvailableEcForParts /
+    //  A drain also marks the vessel as under load for that period, so ApplySnapshot skips the
+    //  idle self-discharge of its enabled batteries. Also in v5, for editor estimates (TimeForScience): GetAvailableEcForParts /
     //  GetDischargeableEcPerSecForParts read a plain part list (EditorLogic.fetch.ship.parts),
     //  with the same eligibility filter and nameplate values (no wear, no engineer).
     // ============================================================================
@@ -381,8 +382,12 @@ namespace RealBattery
                 if (!b.infiniteCycles) wearKWh += drained;
             }
 
-            if (wearKWh > 0.0)
-                vessel.FindVesselModuleImplementing<RealBatteryVesselModule>()?.AddPendingLedgerWear(wearKWh);
+            var vm = vessel.FindVesselModuleImplementing<RealBatteryVesselModule>();
+            if (vm != null)
+            {
+                if (wearKWh > 0.0) vm.AddPendingLedgerWear(wearKWh);
+                if (totalDrained > 1e-12) vm.MarkLedgerDrain(Planetarium.GetUniversalTime());
+            }
 
             double ecCovered = totalDrained * RealBattery.EC2SCratio;
             if (RBLog.VerboseEnabled)

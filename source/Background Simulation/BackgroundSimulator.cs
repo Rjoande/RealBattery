@@ -425,6 +425,13 @@ namespace RealBattery
             bool vesselWantsCharge = (deltaSC_vessel > EPS);
             bool vesselWantsDischarge = (deltaSC_vessel < -EPS);
 
+            // Consumers reporting through RealBatteryPowerLedger.ReportConsumedEcUnloaded are not in
+            // the snapshot: a drain inside this period means the enabled batteries were working.
+            var rbVm = vessel.FindVesselModuleImplementing<RealBatteryVesselModule>();
+            bool ledgerLoad = rbVm != null && rbVm.LastLedgerDrainUT > snap.timestamp;
+            if (ledgerLoad && RBLog.VerboseEnabled)
+                RBLog.Verbose($"[ApplySnapshot] '{vessel.vesselName}': ledger drain at UT {rbVm.LastLedgerDrainUT:F0} inside the period, no self-discharge on enabled batteries.");
+
             // --- Precompute cycle-wear context (vessel-level) ---
             bool initEscape = snap.isEscape;
             bool finalEscape = vessel.orbit.ApA > vessel.mainBody.sphereOfInfluence;
@@ -585,11 +592,11 @@ namespace RealBattery
                 // --- Standard self-discharge ---
                 if (sc.amount <= EPS) continue;
 
-                bool idle = !vesselWantsCharge && !vesselWantsDischarge;
+                bool idle = !vesselWantsCharge && !vesselWantsDischarge && !ledgerLoad;
                 bool shouldSelfDischarge =
                     (!isEnabled) ||                                 // disabled -> always self-discharge
                     (!appliedCycleWearThisTick && (                 // only if no cycle wear this tick
-                        (rb.IsPrimary && !vesselWantsDischarge) ||  // primary: unless actively discharging
+                        (rb.IsPrimary && !vesselWantsDischarge && !ledgerLoad) ||  // primary: unless actively discharging
                         (!rb.IsPrimary && idle)                     // rechargeable: only when truly idle
                     ));
 

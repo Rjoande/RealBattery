@@ -25,12 +25,25 @@ namespace RealBattery
             return v;
         }
 
+        // UT of the last ReportConsumedEcUnloaded drain. ApplySnapshot compares it with the
+        // snapshot timestamp: a drain inside the period means the vessel was not idle.
+        private const string LastLedgerDrainKey = "RB_lastLedgerDrainUT";
+        private double lastLedgerDrainUT = -1.0;
+
+        internal double LastLedgerDrainUT => lastLedgerDrainUT;
+
+        internal void MarkLedgerDrain(double ut)
+        {
+            if (ut > lastLedgerDrainUT) lastLedgerDrainUT = ut;
+        }
+
         // Called when loading vessel snapshot
         protected override void OnLoad(ConfigNode node)
         {
             base.OnLoad(node);
 
             node.TryGetValue(PendingWearKey, ref pendingLedgerWearKWh);
+            node.TryGetValue(LastLedgerDrainKey, ref lastLedgerDrainUT);
 
             // With Kerbalism the background estimate is not used (RealBattery.BackgroundUpdate runs
             // instead): a stale REALBATTERY_ENERGY node from an older save must not be carried on.
@@ -132,6 +145,8 @@ namespace RealBattery
 
             if (pendingLedgerWearKWh > 0.0)
                 node.AddValue(PendingWearKey, pendingLedgerWearKWh);
+            if (lastLedgerDrainUT >= 0.0)
+                node.AddValue(LastLedgerDrainKey, lastLedgerDrainUT);
 
             if (KerbalismBridge.Active) return;
 

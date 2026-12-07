@@ -86,6 +86,10 @@ unconditionally.
   `StoredCharge` right away (pro-quota of effective capacity, capped at the available energy), so
   it survives a save/load and shows in any later read. The matching **wear** is credited when the
   vessel next loads, with the same rule and engineer bonus as `ReportConsumedEc`.
+- **A drain counts as load:** if `ReportConsumedEcUnloaded` drained anything since the vessel's
+  last snapshot, RealBattery does not treat the vessel as idle when it loads again, so its enabled
+  batteries skip the idle self-discharge for that period (disabled batteries still self-discharge).
+  Consumption reported only after loading, through `ReportConsumedEc`, is not seen in time.
 - **Kerbalism mode:** all three return `0.0`, because Kerbalism owns the background simulation.
 - No per-call logging (verbose only): safe to call every physics tick.
 
