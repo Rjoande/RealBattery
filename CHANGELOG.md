@@ -1,9 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## v3.4.7
 
 ### For modders
-- Power ledger: `ContractVersion` 5; `GetAvailableEcUnloaded`, `GetEffectiveMaxEcUnloaded` and `ReportConsumedEcUnloaded` read and use stored energy on unloaded vessels.
+- Power ledger: `ContractVersion` 5; `GetAvailableEcUnloaded`, `GetEffectiveMaxEcUnloaded` and `ReportConsumedEcUnloaded` read and use stored energy on unloaded vessels, and a vessel drained that way is no longer self-discharged as idle.
 - Power ledger: `GetAvailableEcForParts` and `GetDischargeableEcPerSecForParts` estimate stored energy and discharge limit of a part list in the editor.
 - Power ledger: `ReportConsumedEc` no longer writes a log line on every call.
 
