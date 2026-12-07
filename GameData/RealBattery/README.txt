@@ -1,4 +1,4 @@
-RealBattery Recharged v3.4.6
+RealBattery Recharged v3.4.7
 =============================
 
 A complete overhaul of the stock electric system in Kerbal Space Program,
