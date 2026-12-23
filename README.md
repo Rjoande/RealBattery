@@ -1,4 +1,7 @@
-![logo](assets/images/RealBattery-logo-3.png)
+![RealBattery Recharged](https://rjoande.github.io/headers/realbattery.jpg)
+
+[![CKAN](https://img.shields.io/badge/CKAN-indexed-3fa34d?labelColor=1b2130)](https://github.com/KSP-CKAN/CKAN-meta/tree/master/RealBattery)
+[![Version](https://img.shields.io/github/v/release/Rjoande/RealBattery?include_prereleases&label=version&labelColor=1b2130&color=f2a541)](https://github.com/Rjoande/RealBattery/releases)
 
 **RealBattery Recharged** is a complete overhaul of the stock electric system in Kerbal Space Program, originally designed by Blackliner. 
 It brings a more realistic and engaging battery simulation, adding depth to spacecraft design and power management without overcomplicating gameplay.
