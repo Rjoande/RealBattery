@@ -1,0 +1,24 @@
+RealBattery Expansion - tech tree icon models and textures
+
+The files listed here come from Kerbal Space Program or are derived from it.
+They are NOT covered by the MIT License or by the CC BY-SA 4.0 license used
+for the rest of this mod.
+
+MODIFIED TEXTURES
+Stock textures repainted by Rjoande (new labels, colors and markings):
+  {HoCell,SMES}/Assets/PartUpgrade/ksp_l_batteryPack_diff.dds
+  {MgSb,QET,VRFB}/Assets/PartUpgrade/model000.dds
+
+UNMODIFIED FILES
+Copies of the original game files:
+  */Assets/PartUpgrade/model.mu
+  {HoCell,SMES}/Assets/PartUpgrade/ksp_l_batteryPack_normal.dds
+
+SOURCES
+  HoCell, SMES                     Squad/Parts/Electrical/z-4kBattery
+  MgSb, QET, VRFB                  Squad/Parts/Electrical/z-400Battery
+
+Kerbal Space Program, the Kerbals and all related characters, names, marks
+and settings belong to their respective owners. They appear here as fan
+content and are not covered by this license. This project is not affiliated
+with or endorsed by the owners of Kerbal Space Program.

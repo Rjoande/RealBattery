@@ -88,4 +88,10 @@ uploading: a nickname is fine. Files are deleted once the issue is closed.
 LICENSE
 --------
 Original mod by Blackliner, expanded and maintained by Rjoande.
-Licensed under the MIT License - see LICENSE.txt in this folder.
+- Code, configs and localization: MIT License - see LICENSE.txt in this
+  folder.
+- Battery decals: CC BY-SA 4.0 - see assets/decals/LICENSE.txt, and
+  LICENSE-decals.txt in RealBatteryExpansion.
+- Tech tree icons (models and repainted textures) come from Kerbal Space
+  Program and are not covered by these licenses - see assets/NOTICE.txt, and
+  NOTICE.txt in RealBatteryExpansion.

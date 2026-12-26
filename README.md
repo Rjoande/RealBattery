@@ -182,4 +182,10 @@ Current languages:
 
 Original mod by **Blackliner**, expanded and maintained by **Rjoande**.
 
-Licensed under the **MIT licence**.
+| Material | License | Author |
+|---|---|---|
+| Code, configs, localization | [MIT](LICENSE) | Blackliner, Rjoande and the translators listed above |
+| Battery decals, logos | [CC BY-SA 4.0](GameData/RealBattery/assets/decals/LICENSE.txt) | Rjoande |
+| Tech tree icons (models and repainted textures) | Not ours to license: they come from Kerbal Space Program, see [NOTICE](GameData/RealBattery/assets/NOTICE.txt) | Textures repainted by Rjoande |
+
+Kerbal Space Program, the Kerbals and all related characters, names, marks and settings belong to their respective owners. They appear here as fan content and are not covered by this license. This project is not affiliated with or endorsed by the owners of Kerbal Space Program.

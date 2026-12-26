@@ -5,7 +5,7 @@ $kref: '#/ckan/github/Rjoande/RealBattery'
 $vref: '#/ckan/ksp-avc'
 x_netkan_github:
   prereleases: false
-license: MIT
+license: restricted
 author:
   - Blackliner
   - Rjoande

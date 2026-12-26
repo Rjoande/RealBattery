@@ -1,0 +1,36 @@
+RealBattery Recharged - tech tree icon models and textures
+
+The files listed here come from Kerbal Space Program or are derived from it.
+They are NOT covered by the MIT License or by the CC BY-SA 4.0 license used
+for the rest of this mod.
+
+MODIFIED TEXTURES
+Stock textures repainted by Rjoande (new labels, colors and markings):
+  battery/AgZn/ksp_m_batteryPack_diff.dds
+  battery/Nuke/ksp_l_batteryPack_diff.dds
+  battery/{Graphene,LiIon,LiPoly,NiCd,SSB,Zebra}/model000.dds
+  BMS/gripPads_diffuse.png
+  BMS/gripPads_nrm.png
+  SOC/model000.dds
+
+UNMODIFIED FILES
+Copies of the original game files:
+  battery/*/model.mu
+  battery/Nuke/ksp_l_batteryPack_normal.dds
+  BMS/mGripPad.mu, BMS/sGripPad.mu, BMS/sGripStrip.mu
+  SOC/model.mu
+
+SOURCES
+  battery/LiIon, battery/NiCd      Squad/Parts/Electrical/z-100Battery
+  battery/AgZn                     Squad/Parts/Electrical/z-200Battery
+  battery/Graphene, LiPoly, SSB,
+  Zebra                            Squad/Parts/Electrical/z-400Battery
+  battery/Nuke                     Squad/Parts/Electrical/z-4kBattery
+  SOC                              Squad/Props/radarAltitude
+  BMS                              Breaking Ground expansion:
+                                   SquadExpansion/Serenity/Parts/Structural/gripPads
+
+Kerbal Space Program, the Kerbals and all related characters, names, marks
+and settings belong to their respective owners. They appear here as fan
+content and are not covered by this license. This project is not affiliated
+with or endorsed by the owners of Kerbal Space Program.

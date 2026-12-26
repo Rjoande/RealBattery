@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- Licenses are now split by material: code and configs stay MIT, battery decals move to CC BY-SA 4.0, and tech tree icons derived from KSP assets are listed in `NOTICE.txt` and excluded from both.
+
 ## v3.4.7
 
 ### For modders
